@@ -22,6 +22,18 @@ extern z3::context *g_z3_context;
 
 const INT32 kMaxDepth = 100;
 
+inline z3::expr z3EnsureBv(z3::expr e) {
+  if (e.is_bool())
+    return z3::ite(e, e.ctx().bv_val(1, 1), e.ctx().bv_val(0, 1));
+  return e;
+}
+
+inline z3::expr z3EnsureBool(z3::expr e) {
+  if (e.is_bv() && e.get_sort().bv_size() == 1)
+    return e == e.ctx().bv_val(1, 1);
+  return e;
+}
+
 enum Kind {
   Bool, // 0
   Constant, // 1
@@ -692,7 +704,7 @@ protected:
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
     ExprRef e = getChild(0);
-    return ~e->toZ3Expr(verbose);
+    return ~z3EnsureBv(e->toZ3Expr(verbose));
   }
 };
 
@@ -709,7 +721,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) & children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose)) & z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -726,7 +738,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) | children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose)) | z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -743,7 +755,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) ^ children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose)) ^ z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -962,7 +974,13 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) == children_[1]->toZ3Expr(verbose);
+    z3::expr a = children_[0]->toZ3Expr(verbose);
+    z3::expr b = children_[1]->toZ3Expr(verbose);
+    if (a.is_bool() != b.is_bool()) {
+      a = z3EnsureBv(a);
+      b = z3EnsureBv(b);
+    }
+    return a == b;
   }
 };
 
@@ -979,7 +997,13 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) != children_[1]->toZ3Expr(verbose);
+    z3::expr a = children_[0]->toZ3Expr(verbose);
+    z3::expr b = children_[1]->toZ3Expr(verbose);
+    if (a.is_bool() != b.is_bool()) {
+      a = z3EnsureBv(a);
+      b = z3EnsureBv(b);
+    }
+    return a != b;
   }
 };
 
@@ -996,8 +1020,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return z3::ult(children_[0]->toZ3Expr(verbose),
-        children_[1]->toZ3Expr(verbose));
+    return z3::ult(z3EnsureBv(children_[0]->toZ3Expr(verbose)),
+        z3EnsureBv(children_[1]->toZ3Expr(verbose)));
   }
 };
 
@@ -1014,8 +1038,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return z3::ule(children_[0]->toZ3Expr(verbose),
-        children_[1]->toZ3Expr(verbose));
+    return z3::ule(z3EnsureBv(children_[0]->toZ3Expr(verbose)),
+        z3EnsureBv(children_[1]->toZ3Expr(verbose)));
   }
 };
 
@@ -1032,8 +1056,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return z3::ugt(children_[0]->toZ3Expr(verbose),
-        children_[1]->toZ3Expr(verbose));
+    return z3::ugt(z3EnsureBv(children_[0]->toZ3Expr(verbose)),
+        z3EnsureBv(children_[1]->toZ3Expr(verbose)));
   }
 };
 
@@ -1050,8 +1074,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return z3::uge(children_[0]->toZ3Expr(verbose),
-        children_[1]->toZ3Expr(verbose));
+    return z3::uge(z3EnsureBv(children_[0]->toZ3Expr(verbose)),
+        z3EnsureBv(children_[1]->toZ3Expr(verbose)));
   }
 };
 
@@ -1068,8 +1092,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose)
-      < children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose))
+      < z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1086,8 +1110,8 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose)
-      <= children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose))
+      <= z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1104,7 +1128,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) > children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose)) > z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1121,7 +1145,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) >= children_[1]->toZ3Expr(verbose);
+    return z3EnsureBv(children_[0]->toZ3Expr(verbose)) >= z3EnsureBv(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1138,7 +1162,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) && children_[1]->toZ3Expr(verbose);
+    return z3EnsureBool(children_[0]->toZ3Expr(verbose)) && z3EnsureBool(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1155,7 +1179,7 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return children_[0]->toZ3Expr(verbose) || children_[1]->toZ3Expr(verbose);
+    return z3EnsureBool(children_[0]->toZ3Expr(verbose)) || z3EnsureBool(children_[1]->toZ3Expr(verbose));
   }
 };
 
@@ -1173,7 +1197,7 @@ protected:
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
     ExprRef e = children_[0];
-    return !e->toZ3Expr(verbose);
+    return !z3EnsureBool(e->toZ3Expr(verbose));
   }
 };
 
@@ -1198,9 +1222,14 @@ protected:
   }
 
   z3::expr toZ3ExprRecursively(bool verbose) override {
-    return z3::ite(children_[0]->toZ3Expr(verbose),
-        children_[1]->toZ3Expr(verbose),
-        children_[2]->toZ3Expr(verbose));
+    z3::expr cond = z3EnsureBool(children_[0]->toZ3Expr(verbose));
+    z3::expr t = children_[1]->toZ3Expr(verbose);
+    z3::expr f = children_[2]->toZ3Expr(verbose);
+    if (t.is_bool() != f.is_bool()) {
+      t = z3EnsureBv(t);
+      f = z3EnsureBv(f);
+    }
+    return z3::ite(cond, t, f);
   }
 
   ExprRef evaluateImpl() override;
